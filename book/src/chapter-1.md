@@ -62,5 +62,3 @@ pirs already has the base of an agent: a CLI, a streaming provider, a loop and t
 - **A working outer loop.** `LoopEngine` exists, but nothing calls it, and nothing checks whether the task is done. *(Chapter 3)*
 - **A provider that does its own decoding.** The loop decodes Anthropic's stream itself, and there are no retries or stream timeouts. *(Chapter 4)*
 - **Safer tools.** No checking of tool input against its schema, no safety check before a tool runs, and no `edit` tool. *(Chapter 5)*
-
-Compaction, saved sessions, and the trust gate stay in Part II as reading notes.
