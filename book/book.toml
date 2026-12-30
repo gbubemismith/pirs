@@ -3,3 +3,7 @@ title = "pirs"
 authors = ["gbubemismith"]
 language = "en"
 src = "src"
+
+[output.html]
+site-url = "/pirs/"
+git-repository-url = "https://github.com/gbubemismith/pirs"

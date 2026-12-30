@@ -1,0 +1,17 @@
+flowchart LR
+    YOU(["You<br/>pirs run 'task'"]) --> CLI["cli.rs<br/>read the arguments,<br/>build the Config"]
+    CLI --> LOOP["Agent loop"]
+    LOOP -- "1 · send the conversation" --> CLAUDE["Claude<br/>(via AnthropicProvider)"]
+    CLAUDE -- "2 · streamed reply" --> LOOP
+    LOOP -- "3 · run the tool it asked for" --> TOOLS["Tools<br/>bash · file_read · file_write"]
+    TOOLS -- "4 · result" --> LOOP
+    LOOP -- "live text" --> SCREEN["Your terminal"]
+
+    classDef you fill:#E0E7FF,stroke:#4F46E5,color:#1E1B4B
+    classDef core fill:#DCFCE7,stroke:#16A34A,color:#052E16
+    classDef ext fill:#FEF3C7,stroke:#D97706,color:#451A03
+    classDef tool fill:#FFE4E6,stroke:#E11D48,color:#4C0519
+    class YOU,SCREEN you
+    class CLI,LOOP core
+    class CLAUDE ext
+    class TOOLS tool

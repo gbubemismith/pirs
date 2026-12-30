@@ -1,0 +1,37 @@
+flowchart LR
+    START(["pirs run 'task'"]) --> FRESH
+
+    subgraph OUTER["OUTER LOOP · Ralph · up to --max-iterations, until --timeout or Ctrl-C"]
+        direction LR
+        FRESH["New conversation<br/>holding only the task prompt"]
+        subgraph INNER["INNER LOOP · one conversation · max 30 turns"]
+            direction TB
+            SEND["Send system prompt<br/>+ messages so far<br/>+ tool list"]
+            ASK{"Reply asks<br/>for a tool?"}
+            RUN["Run the tools<br/>add the results"]
+            SEND --> ASK
+            ASK -- yes --> RUN --> SEND
+        end
+        MORE{"Iterations and<br/>time left?"}
+        FRESH --> SEND
+        ASK -- no --> MORE
+        MORE -- "yes: start fresh" --> FRESH
+    end
+
+    MORE -- no --> STOP(["Stop"])
+    DISK[("Files on disk<br/>the work that survives")]
+    RUN -. writes .-> DISK
+    DISK -. "progress" .-> FRESH
+
+    classDef endpoint fill:#E0E7FF,stroke:#4F46E5,color:#1E1B4B
+    classDef step fill:#DCFCE7,stroke:#16A34A,color:#052E16
+    classDef decision fill:#FEF3C7,stroke:#D97706,color:#451A03
+    classDef tool fill:#FFE4E6,stroke:#E11D48,color:#4C0519
+    classDef disk fill:#F1F5F9,stroke:#475569,color:#0F172A
+    class START,STOP endpoint
+    class FRESH,SEND step
+    class ASK,MORE decision
+    class RUN tool
+    class DISK disk
+    style OUTER fill:#EFF6FF,stroke:#3B82F6,color:#1E3A8A
+    style INNER fill:#F0FDF4,stroke:#22C55E,color:#14532D

@@ -1,0 +1,47 @@
+sequenceDiagram
+    participant U as You
+    participant CLI as cli.rs
+    participant D as Display task
+    participant L as Agent loop
+    participant P as AnthropicProvider
+    participant C as Claude API
+    participant T as Tools
+
+    rect rgb(224, 242, 254)
+    Note over U,T: Setup
+    U->>CLI: pirs run "read src/main.rs and summarize it"
+    CLI->>CLI: parse args, build Config
+    CLI->>D: spawn run_display(rx)
+    CLI->>L: run_agentic_loop(prompt, tx)
+    end
+
+    rect rgb(220, 252, 231)
+    Note over U,T: Turn 1: the model asks for a tool
+    L->>P: stream(ChatRequest)
+    P->>C: POST /v1/messages (SSE)
+    C-->>P: text + tool_use, in fragments
+    P-->>L: StreamEvents
+    L-->>D: TextDelta "Let me read the file"
+    Note over L: BlockBuilder parses the tool JSON<br/>once the block is complete
+    L-->>D: ToolCallStart
+    L->>T: file_read { path: "src/main.rs" }
+    T-->>L: file contents
+    L-->>D: ToolCallComplete
+    L->>L: add tool_result to the conversation
+    end
+
+    rect rgb(254, 243, 199)
+    Note over U,T: Turn 2: the model answers
+    L->>P: stream(request + tool result)
+    P->>C: POST /v1/messages (SSE)
+    C-->>P: summary text, stop: end_turn
+    P-->>L: StreamEvents
+    L-->>D: TextDelta ... (summary streams to screen)
+    end
+
+    rect rgb(241, 245, 249)
+    Note over U,T: Shutdown
+    L-->>CLI: returns, tx dropped
+    D-->>CLI: channel closed, display ends
+    CLI-->>U: exit
+    end
