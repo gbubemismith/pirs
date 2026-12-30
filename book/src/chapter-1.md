@@ -44,19 +44,13 @@ pirs run "read src/main.rs and summarize it"
 
 ![How one command flows through pirs: the CLI hands off to the agent loop, which talks to Claude and runs tools until the answer is done](images/one-command-simple.png)
 
-1. **Parse the command line.** `clap` reads the input (`cli.rs`). `run` is the only subcommand doing work here. The prompt is a positional argument, and everything else is a flag with a default: model `claude-haiku-4-5`, 10 iterations, a 30-minute timeout. The API key comes from `ANTHROPIC_API_KEY`.
-2. **Build the configuration.** `Config::try_from` turns the parsed arguments into a `Config` (`config.rs`). If the prompt is a path to a `.md` file, it reads the file. It uses the current folder as the working directory and assembles the final system prompt.
-3. **Set up the pieces.** `cli.rs` creates the `AnthropicProvider` (the only provider), registers the three standard tools, and opens an unbounded `mpsc` channel for events: many senders, one receiver.
-4. **Start the display.** The receiving end goes to `run_display`, which runs as its own tokio task. The agent sends events (text, tool calls, token counts) and never waits for the terminal to draw them. Sending on an unbounded channel never blocks.
-5. **Run the inner loop.** `run_agentic_loop` creates a fresh `Conversation` holding the prompt, then takes turns. Each turn builds a `ChatRequest` with the system prompt, the whole conversation so far and the tool list, and streams the reply through `run_turn`.
-6. **Assemble the reply.** Claude's reply is a list of content blocks, such as a text block followed by a tool-use block, and each block arrives in fragments. `BlockBuilder` puts them back together:
-   - **Text** goes to the screen straight away as `TextDelta` events. Any fragment of text is still readable on its own.
-   - **Tool input** is JSON, and a fragment like `{"pa` isn't valid JSON. So the pieces are joined into a string and parsed only when the stream says the block is complete.
-7. **Run the tools.** If the stop reason is `ToolUse`, the loop runs each requested tool, one at a time. It sends `ToolCallStart` and `ToolCallComplete` events, then adds the results to the conversation as a user message, with one `tool_result` per tool call so the model can match them up.
-8. **Go again, or stop.** The model now sees the file's contents and decides what to do next. Here it writes the summary, which streams to the screen, and ends its turn without asking for a tool. The inner loop returns.
-9. **Shut down.** When `run_agentic_loop` returns, its sender is dropped. With no senders left, the channel closes, `run_display` sees the end of the stream and stops, `cli.rs` stops waiting for it, and the program exits. The channel closing *is* the shutdown signal.
+1. **Read the command.** `cli.rs` takes your prompt and fills in defaults for everything else: the model, the number of iterations, and the timeout. It then sets up the Anthropic provider, the three tools, and a channel for sending events to the screen.
+2. **Ask the model.** The agent loop sends Claude the system prompt, the conversation so far, and the list of tools. The reply streams back, and its text appears on your screen as it arrives.
+3. **Run a tool.** Here, Claude asks to read `src/main.rs`. The loop runs `file_read` and adds the file's contents to the conversation. Tool requests arrive as JSON in small pieces, so the loop waits until the request is complete before running it.
+4. **Ask again.** Claude now sees the file and writes the summary. It doesn't ask for another tool, so the conversation is done.
+5. **Exit.** The loop finishes, the channel closes, and the display knows there's nothing left to show. The program exits.
 
-`cli.rs` calls `run_agentic_loop` directly, so step 5 is the whole run. The outer Ralph loop lives in `LoopEngine` (`core/loop_engine.rs`), but nothing calls it yet. Even if it ran, it would keep going until it ran out of iterations, because nothing checks whether the task is actually done.
+One catch: `cli.rs` only runs this inner loop. The outer Ralph loop lives in `LoopEngine`, but nothing calls it yet.
 
 ## How it lines up with pigo
 
